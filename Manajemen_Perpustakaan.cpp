@@ -1440,10 +1440,10 @@ void kelolaUser() {
 }
 
 // ==========================================
-//  CLASS BUKU
-// ==========================================
-// ==========================================
-// KONSTANTA
+// KONSTANTA CLASS BUKU
+// PENTING: baris di bawah ini HARUS berada
+// DI LUAR (sebelum) class Buku, JANGAN
+// ditempel di dalam kurung class Buku { }
 // ==========================================
 const int    MAKS_BUKU    = 100;
 const int    MAKS_LOG     = 200;
@@ -1452,8 +1452,7 @@ const string FILE_LOG     = "log_buku.txt";
 const string FILE_CARI    = "log_pencarian.txt";
 
 // ==========================================
-// CLASS BUKU
-// Sesuai PDF Class Tim 11
+// CLASS BUKU (mulai di sini)
 // ==========================================
 class Buku {
     // ======================================
@@ -1471,6 +1470,14 @@ class Buku {
         // Data tambahan pendukung operasional
         string lokasi;
         string status; // Tersedia / Tidak Tersedia
+
+        // Data tambahan (revisi baru)
+        string isbn;
+        string bulan;
+        string tahun;
+        string prodi;
+        string exemplar;
+        int    nomorInventaris;
 
     // ======================================
     // PUBLIC
@@ -1503,6 +1510,15 @@ string kategoriArr[MAKS_BUKU];
 int    stokArr[MAKS_BUKU];
 string lokasiArr[MAKS_BUKU];
 int    statusArr[MAKS_BUKU]; // 1=Tersedia, 0=Tidak
+
+// Data tambahan (revisi baru)
+string isbnArr[MAKS_BUKU];
+string bulanArr[MAKS_BUKU];
+string tahunArr[MAKS_BUKU];
+string prodiArr[MAKS_BUKU];
+string exemplarArr[MAKS_BUKU];
+int    nomorInventarisArr[MAKS_BUKU]; // otomatis, mulai 1001, tidak boleh sama
+
 int    jumlahBuku = 0;
 
 // Array log buku (tambah/hapus)
@@ -1553,6 +1569,83 @@ bool adaKataBuku(string teks, string keyword) {
            hurufKecilBuku(keyword)) != string::npos;
 }
 
+// ==========================================
+// FUNGSI UTILITAS BARU (revisi)
+// ==========================================
+
+// Validasi ISBN: harus 13 digit angka
+bool validasiISBN(const string& s) {
+    return hanyaAngka(s) && (int)s.length() == 13;
+}
+
+// Daftar nama bulan (Indonesia) & padanan angka romawinya
+const string NAMA_BULAN[12] = {
+    "Januari", "Februari", "Maret",     "April",
+    "Mei",     "Juni",     "Juli",      "Agustus",
+    "September","Oktober", "November",  "Desember"
+};
+const string ROMAWI_BULAN[12] = {
+    "I","II","III","IV","V","VI",
+    "VII","VIII","IX","X","XI","XII"
+};
+
+// Ubah nama bulan menjadi angka romawi.
+// Mengembalikan "" jika nama bulan tidak valid.
+string bulanKeRomawi(const string& bulan) {
+    string bulanKecil = hurufKecilBuku(bulan);
+    for (int i = 0; i < 12; i++) {
+        if (hurufKecilBuku(NAMA_BULAN[i]) == bulanKecil) {
+            return ROMAWI_BULAN[i];
+        }
+    }
+    return "";
+}
+
+// Ambil angka nomor rak dari teks lokasi, misal "Rak 15" -> "15"
+string ambilNomorRak(const string& lokasi) {
+    string hasil = "";
+    for (int i = 0; i < (int)lokasi.length(); i++) {
+        if (lokasi[i] >= '0' && lokasi[i] <= '9') {
+            hasil += lokasi[i];
+        } else if (!hasil.empty()) {
+            break; // sudah dapat satu rangkaian angka, berhenti
+        }
+    }
+    return hasil;
+}
+
+// Generate nomor inventaris otomatis, mulai dari 1001,
+// dan dipastikan tidak sama dengan yang sudah ada.
+int nomorInventarisBaru() {
+    int maksSaatIni = 1000; // supaya nomor pertama = 1001
+    for (int i = 0; i < jumlahBuku; i++) {
+        if (nomorInventarisArr[i] > maksSaatIni) {
+            maksSaatIni = nomorInventarisArr[i];
+        }
+    }
+    return maksSaatIni + 1;
+}
+
+// Bentuk teks No.Inventaris, contoh: 1125/B/XI/2017/PINFOR/15/C.3
+string buatNoInventaris(int nomorInv, const string& romawiBulan,
+                         const string& tahun, const string& prodi,
+                         const string& nomorRak, const string& exemplar) {
+    char buf[20];
+    sprintf(buf, "%d", nomorInv);
+    string hasil = string(buf) + "/B/" + romawiBulan + "/" + tahun +
+                   "/" + prodi + "/" + nomorRak + "/" + exemplar;
+    return hasil;
+}
+
+// Bentuk teks Barcode, contoh: 1125BXI2017PINFOR
+string buatBarcode(int nomorInv, const string& romawiBulan,
+                    const string& tahun, const string& prodi) {
+    char buf[20];
+    sprintf(buf, "%d", nomorInv);
+    string hasil = string(buf) + "B" + romawiBulan + tahun + prodi;
+    return hasil;
+}
+
 // Cetak garis pembatas
 void garisBuku() {
     cout << "---------------------------\n";
@@ -1584,6 +1677,12 @@ void bacaFileBuku() {
         stokArr[jumlahBuku]     = atoi(ambilBagianBuku(baris, 5).c_str());
         lokasiArr[jumlahBuku]   = ambilBagianBuku(baris, 6);
         statusArr[jumlahBuku]   = atoi(ambilBagianBuku(baris, 7).c_str());
+        isbnArr[jumlahBuku]     = ambilBagianBuku(baris, 8);
+        bulanArr[jumlahBuku]    = ambilBagianBuku(baris, 9);
+        tahunArr[jumlahBuku]    = ambilBagianBuku(baris, 10);
+        prodiArr[jumlahBuku]    = ambilBagianBuku(baris, 11);
+        exemplarArr[jumlahBuku] = ambilBagianBuku(baris, 12);
+        nomorInventarisArr[jumlahBuku] = atoi(ambilBagianBuku(baris, 13).c_str());
         jumlahBuku++;
     }
     file.close();
@@ -1606,7 +1705,13 @@ void simpanFileBuku() {
              << kategoriArr[i] << "|"
              << stokArr[i]     << "|"
              << lokasiArr[i]   << "|"
-             << statusArr[i]   << "\n";
+             << statusArr[i]   << "|"
+             << isbnArr[i]     << "|"
+             << bulanArr[i]    << "|"
+             << tahunArr[i]    << "|"
+             << prodiArr[i]    << "|"
+             << exemplarArr[i] << "|"
+             << nomorInventarisArr[i] << "\n";
     }
     file.close();
 }
@@ -1668,14 +1773,29 @@ void simpanLogCari(string keyword) {
 // ==========================================
 void cetakSatuBuku(int i) {
     string stat = (statusArr[i] == 1) ? "Tersedia" : "Tidak Tersedia";
+    string romawi   = bulanKeRomawi(bulanArr[i]);
+    string nomorRak = ambilNomorRak(lokasiArr[i]);
+    string noInv    = buatNoInventaris(nomorInventarisArr[i], romawi,
+                           tahunArr[i], prodiArr[i], nomorRak, exemplarArr[i]);
+    string barcode  = buatBarcode(nomorInventarisArr[i], romawi,
+                           tahunArr[i], prodiArr[i]);
+
     garisBuku();
     cout << "ID Buku   : " << idBukuArr[i]   << "\n";
     cout << "Judul     : " << judulArr[i]     << "\n";
     cout << "Penulis   : " << penulisArr[i]   << "\n";
+    cout << "ISBN      : " << isbnArr[i]      << "\n";
     cout << "Kategori  : " << kategoriArr[i]  << "\n";
     cout << "Stok      : " << stokArr[i]      << "\n";
     cout << "Lokasi    : " << lokasiArr[i]    << "\n";
+    cout << "Bulan     : " << bulanArr[i]     << "\n";
+    cout << "Tahun     : " << tahunArr[i]     << "\n";
+    cout << "Prodi     : " << prodiArr[i]     << "\n";
+    cout << "exemplar  : " << exemplarArr[i]  << "\n";
+    cout << "Nomor Inventaris : " << nomorInventarisArr[i] << "\n";
     cout << "Status    : " << stat            << "\n";
+    cout << "NO.Inventaris : " << noInv       << "\n";
+    cout << "Barcode       : " << barcode     << "\n";
 }
 
 // ==========================================
@@ -1706,7 +1826,9 @@ void Buku::tambahBuku() {
     else                  { sprintf(bufferNomor, "%d",   nomor); idBaru += bufferNomor; }
 
     string judul, penulis, kategori, lokasi;
-    int stok;
+    string isbn, bulan, tahun, prodi, exemplar;
+    string romawi;
+    int    stok;
 
     cin.ignore();
     cout << "ID Buku   : " << idBaru << " (otomatis)\n";
@@ -1722,6 +1844,15 @@ void Buku::tambahBuku() {
         cout << "    Penambahan dibatalkan.\n";
         return;
     }
+
+    // ISBN wajib 13 digit angka, ulangi input jika salah
+    do {
+        cout << "ISBN      : "; getline(cin, isbn);
+        if (!validasiISBN(isbn)) {
+            cout << "[!] ISBN harus berupa 13 digit angka. Ulangi.\n";
+        }
+    } while (!validasiISBN(isbn));
+
     cout << "Kategori  : "; getline(cin, kategori);
     if (kategori.empty()) {
         cout << "[!] Kategori tidak boleh kosong.\n";
@@ -1737,6 +1868,39 @@ void Buku::tambahBuku() {
     cin.ignore();
     cout << "Lokasi    : "; getline(cin, lokasi);
 
+    // Bulan wajib nama bulan yang valid (Januari-Desember), ulangi jika salah
+    do {
+        cout << "Bulan     : "; getline(cin, bulan);
+        romawi = bulanKeRomawi(bulan);
+        if (romawi.empty()) {
+            cout << "[!] Nama bulan tidak dikenali (contoh: November). Ulangi.\n";
+        }
+    } while (romawi.empty());
+
+    cout << "Tahun     : "; getline(cin, tahun);
+    if (tahun.empty()) {
+        cout << "[!] Tahun tidak boleh kosong.\n";
+        cout << "    Penambahan dibatalkan.\n";
+        return;
+    }
+    cout << "Prodi     : "; getline(cin, prodi);
+    if (prodi.empty()) {
+        cout << "[!] Prodi tidak boleh kosong.\n";
+        cout << "    Penambahan dibatalkan.\n";
+        return;
+    }
+    cout << "exemplar  : "; getline(cin, exemplar);
+    if (exemplar.empty()) {
+        cout << "[!] Exemplar tidak boleh kosong.\n";
+        cout << "    Penambahan dibatalkan.\n";
+        return;
+    }
+
+    // Nomor Inventaris otomatis, mulai 1001, dijamin tidak sama
+    int nomorInvBaru = nomorInventarisBaru();
+    cout << "Nomor Inventaris : " << nomorInvBaru
+         << " (otomatis) dan tidak boleh sama\n";
+
     cout << "\nKonfirmasi tambah buku? (y/n): ";
     char konfirm;
     cin >> konfirm;
@@ -1746,13 +1910,19 @@ void Buku::tambahBuku() {
     }
 
     // Simpan ke array
-    idBukuArr[jumlahBuku]   = idBaru;
-    judulArr[jumlahBuku]    = judul;
-    penulisArr[jumlahBuku]  = penulis;
-    kategoriArr[jumlahBuku] = kategori;
-    stokArr[jumlahBuku]     = stok;
-    lokasiArr[jumlahBuku]   = lokasi;
-    statusArr[jumlahBuku]   = (stok > 0) ? 1 : 0;
+    idBukuArr[jumlahBuku]          = idBaru;
+    judulArr[jumlahBuku]           = judul;
+    penulisArr[jumlahBuku]         = penulis;
+    kategoriArr[jumlahBuku]        = kategori;
+    stokArr[jumlahBuku]            = stok;
+    lokasiArr[jumlahBuku]          = lokasi;
+    statusArr[jumlahBuku]          = (stok > 0) ? 1 : 0;
+    isbnArr[jumlahBuku]            = isbn;
+    bulanArr[jumlahBuku]           = bulan;
+    tahunArr[jumlahBuku]           = tahun;
+    prodiArr[jumlahBuku]           = prodi;
+    exemplarArr[jumlahBuku]        = exemplar;
+    nomorInventarisArr[jumlahBuku] = nomorInvBaru;
     jumlahBuku++;
 
     // Catat ke log
@@ -1767,16 +1937,31 @@ void Buku::tambahBuku() {
     simpanFileBuku();
     simpanFileLog();
 
+    // Bentuk No.Inventaris & Barcode otomatis
+    string nomorRak = ambilNomorRak(lokasi);
+    string noInv    = buatNoInventaris(nomorInvBaru, romawi, tahun, prodi, nomorRak, exemplar);
+    string barcode  = buatBarcode(nomorInvBaru, romawi, tahun, prodi);
+
     // Output Operasional: Buku berhasil ditambah
     cout << "\n[OK] Buku berhasil ditambahkan!\n";
     garisBuku();
     cout << "ID Buku   : " << idBaru    << "\n";
     cout << "Judul     : " << judul     << "\n";
     cout << "Penulis   : " << penulis   << "\n";
+    cout << "ISBN      : " << isbn      << "\n";
     cout << "Kategori  : " << kategori  << "\n";
     cout << "Stok      : " << stok      << "\n";
     cout << "Lokasi    : " << lokasi    << "\n";
+    cout << "Bulan     : " << bulan     << "\n";
+    cout << "Tahun     : " << tahun     << "\n";
+    cout << "Prodi     : " << prodi     << "\n";
+    cout << "exemplar  : " << exemplar  << "\n";
+    cout << "Nomor Inventaris : " << nomorInvBaru
+         << " (otomatis) dan tidak boleh sama\n";
     cout << "Status    : " << (stok > 0 ? "Tersedia" : "Tidak Tersedia") << "\n";
+    garisBuku();
+    cout << "NO.Inventaris : " << noInv   << "\n";
+    cout << "Barcode       : " << barcode << "\n";
     garisBuku();
     cout << "Tersimpan di " << FILE_BUKU << "\n";
     garisBukuJudul();
@@ -1860,6 +2045,41 @@ void Buku::ubahBuku() {
     getline(cin, input);
     if (!input.empty()) lokasiArr[posisi] = input;
 
+    cout << "ISBN baru     : ";
+    getline(cin, input);
+    if (!input.empty()) {
+        if (validasiISBN(input)) {
+            isbnArr[posisi] = input;
+        } else {
+            cout << "[!] ISBN harus 13 digit angka, ISBN lama tetap dipakai.\n";
+        }
+    }
+
+    cout << "Bulan baru    : ";
+    getline(cin, input);
+    if (!input.empty()) {
+        if (!bulanKeRomawi(input).empty()) {
+            bulanArr[posisi] = input;
+        } else {
+            cout << "[!] Nama bulan tidak dikenali, bulan lama tetap dipakai.\n";
+        }
+    }
+
+    cout << "Tahun baru    : ";
+    getline(cin, input);
+    if (!input.empty()) tahunArr[posisi] = input;
+
+    cout << "Prodi baru    : ";
+    getline(cin, input);
+    if (!input.empty()) prodiArr[posisi] = input;
+
+    cout << "exemplar baru : ";
+    getline(cin, input);
+    if (!input.empty()) exemplarArr[posisi] = input;
+
+    // Catatan: Nomor Inventaris TIDAK diubah di sini,
+    // karena harus tetap unik & permanen sebagai identitas fisik buku.
+
     cout << "\nKonfirmasi simpan perubahan? (y/n): ";
     char konfirm;
     cin >> konfirm;
@@ -1941,13 +2161,19 @@ void Buku::hapusBuku() {
 
         // Geser elemen array ke kiri
         for (int i = posisi; i < jumlahBuku - 1; i++) {
-            idBukuArr[i]   = idBukuArr[i + 1];
-            judulArr[i]    = judulArr[i + 1];
-            penulisArr[i]  = penulisArr[i + 1];
-            kategoriArr[i] = kategoriArr[i + 1];
-            stokArr[i]     = stokArr[i + 1];
-            lokasiArr[i]   = lokasiArr[i + 1];
-            statusArr[i]   = statusArr[i + 1];
+            idBukuArr[i]           = idBukuArr[i + 1];
+            judulArr[i]            = judulArr[i + 1];
+            penulisArr[i]          = penulisArr[i + 1];
+            kategoriArr[i]         = kategoriArr[i + 1];
+            stokArr[i]             = stokArr[i + 1];
+            lokasiArr[i]           = lokasiArr[i + 1];
+            statusArr[i]           = statusArr[i + 1];
+            isbnArr[i]             = isbnArr[i + 1];
+            bulanArr[i]            = bulanArr[i + 1];
+            tahunArr[i]            = tahunArr[i + 1];
+            prodiArr[i]            = prodiArr[i + 1];
+            exemplarArr[i]         = exemplarArr[i + 1];
+            nomorInventarisArr[i]  = nomorInventarisArr[i + 1];
         }
         jumlahBuku--;
 
@@ -2052,21 +2278,62 @@ void Buku::cariBuku() {
     cout << "= User : " << namaAktif     << "\n";
     garisBukuJudul();
 
-    int pilihan;
-    cout << "Cari berdasarkan:\n";
-    cout << "1. Judul\n";
-    cout << "2. Penulis\n";
+    if (jumlahBuku == 0) {
+        cout << "[!] Belum ada data buku.\n";
+        garisBukuJudul();
+        return;
+    }
+
+    int modePencarian;
+    cout << "Cari Berdasarkan\n";
+    cout << "1. Kata Kunci\n";
+    cout << "2. Kolom Pencarian\n";
     cout << "3. Kategori\n";
+    cout << "4. Lokasi\n";
+    cout << "5. Program Studi\n";
     cout << "Pilihan: ";
-    cin >> pilihan;
+    cin >> modePencarian;
+    cin.ignore();
 
     string keyword;
-    cin.ignore();
-    cout << "Kata kunci: ";
-    getline(cin, keyword);
+    int    kolom = 0; // dipakai khusus mode 2
+
+    if (modePencarian == 1) {
+        // Mode 1: Kata Kunci -> cari bebas ke semua kolom utama
+        cout << "Kata Kunci : "; getline(cin, keyword);
+
+    } else if (modePencarian == 2) {
+        // Mode 2: Kolom Pencarian -> pilih kolom dulu, baru kata kuncinya
+        cout << "Pilih kolom pencarian:\n";
+        cout << "1. Judul\n";
+        cout << "2. Penulis\n";
+        cout << "3. Kategori\n";
+        cout << "4. ISBN\n";
+        cout << "5. Lokasi\n";
+        cout << "6. Program Studi\n";
+        cout << "kolom pencarian : ";
+        cin >> kolom;
+        cin.ignore();
+        cout << "Kata Kunci : "; getline(cin, keyword);
+
+    } else if (modePencarian == 3) {
+        cout << "kategori : "; getline(cin, keyword);
+
+    } else if (modePencarian == 4) {
+        cout << "lokasi : "; getline(cin, keyword);
+
+    } else if (modePencarian == 5) {
+        cout << "program studi : "; getline(cin, keyword);
+
+    } else {
+        cout << "[!] Pilihan tidak valid.\n";
+        garisBukuJudul();
+        return;
+    }
 
     if (keyword.empty()) {
         cout << "[!] Kata kunci tidak boleh kosong.\n";
+        garisBukuJudul();
         return;
     }
 
@@ -2078,18 +2345,36 @@ void Buku::cariBuku() {
 
     for (int i = 0; i < jumlahBuku; i++) {
         bool cocok = false;
-        if (pilihan == 1 && adaKataBuku(judulArr[i],    keyword)) cocok = true;
-        if (pilihan == 2 && adaKataBuku(penulisArr[i],  keyword)) cocok = true;
-        if (pilihan == 3 && adaKataBuku(kategoriArr[i], keyword)) cocok = true;
+
+        if (modePencarian == 1) {
+            // Kata Kunci: cocok jika ada di salah satu kolom utama
+            if (adaKataBuku(judulArr[i],    keyword)) cocok = true;
+            if (adaKataBuku(penulisArr[i],  keyword)) cocok = true;
+            if (adaKataBuku(kategoriArr[i], keyword)) cocok = true;
+            if (adaKataBuku(isbnArr[i],     keyword)) cocok = true;
+            if (adaKataBuku(lokasiArr[i],   keyword)) cocok = true;
+            if (adaKataBuku(prodiArr[i],    keyword)) cocok = true;
+
+        } else if (modePencarian == 2) {
+            if (kolom == 1 && adaKataBuku(judulArr[i],    keyword)) cocok = true;
+            if (kolom == 2 && adaKataBuku(penulisArr[i],  keyword)) cocok = true;
+            if (kolom == 3 && adaKataBuku(kategoriArr[i], keyword)) cocok = true;
+            if (kolom == 4 && adaKataBuku(isbnArr[i],     keyword)) cocok = true;
+            if (kolom == 5 && adaKataBuku(lokasiArr[i],   keyword)) cocok = true;
+            if (kolom == 6 && adaKataBuku(prodiArr[i],    keyword)) cocok = true;
+
+        } else if (modePencarian == 3) {
+            if (adaKataBuku(kategoriArr[i], keyword)) cocok = true;
+
+        } else if (modePencarian == 4) {
+            if (adaKataBuku(lokasiArr[i], keyword)) cocok = true;
+
+        } else if (modePencarian == 5) {
+            if (adaKataBuku(prodiArr[i], keyword)) cocok = true;
+        }
 
         if (cocok) {
             cetakSatuBuku(i);
-            // Output Operasional: Lokasi buku
-            cout << ">> Lokasi : " << lokasiArr[i] << "\n";
-            // Output Operasional: Status tersedia/tidak
-            cout << ">> Status : ";
-            if (statusArr[i] == 1) cout << "Tersedia\n";
-            else                   cout << "Tidak Tersedia\n";
             ketemu++;
         }
     }
@@ -3080,7 +3365,6 @@ void infoFileBuku() {
     cout << "Kapasitas maks   : " << MAKS_BUKU   << " buku\n";
     garisBukuJudul();
 }
-
 // ==========================================
 //  CLASS PEMINJAMAN
 // ==========================================
@@ -3143,6 +3427,9 @@ const double TARIF_DENDA   = 1000.0; // Rp 1.000 per hari
 #define FILE_KEMBALI  "data_kembali.txt"
 #define FILE_DENDA    "data_denda.txt"
 #define FILE_CADANGAN "data_cadangan.txt"
+#define FILE_BUKTI    "bukti_peminjaman.txt"
+
+const int LAMA_PINJAM_HARI = 3; // batas waktu peminjaman (hari)
 
 // ==========================================
 // CLASS PEMINJAMAN
@@ -3296,6 +3583,60 @@ string genIdCadangan() {
     else if (n < 100) sprintf(buf, "CDG0%d",  n);
     else              sprintf(buf, "CDG%d",   n);
     return string(buf);
+}
+
+// Format tanggal Indonesia dari objek time_t, contoh: "02 juli 2026"
+string tanggalIndoDari(time_t t) {
+    struct tm* tm_info = localtime(&t);
+    char hari[3];
+    sprintf(hari, "%02d", tm_info->tm_mday);
+    string bulanNama = hurufKecilBuku(NAMA_BULAN[tm_info->tm_mon]);
+    char tahun[16];
+    sprintf(tahun, "%d", tm_info->tm_year + 1900);
+    return string(hari) + " " + bulanNama + " " + string(tahun);
+}
+
+// Tanggal hari ini dalam format Indonesia
+string tanggalIndoHariIni() {
+    return tanggalIndoDari(time(NULL));
+}
+
+// Tanggal batas kembali = hari ini + jumlah hari tertentu
+string tanggalIndoJatuhTempo(int tambahHari) {
+    time_t t = time(NULL) + (tambahHari * 24 * 60 * 60);
+    return tanggalIndoDari(t);
+}
+
+// Cari indeks buku pada array Buku berdasarkan ID Buku.
+// Mengembalikan -1 jika tidak ditemukan.
+int cariIndeksBuku(const string& id) {
+    for (int i = 0; i < jumlahBuku; i++) {
+        if (idBukuArr[i] == id) return i;
+    }
+    return -1;
+}
+
+// Simpan satu bukti peminjaman ke file teks (append),
+// supaya riwayat struk peminjaman tetap tersimpan.
+void simpanBuktiPeminjaman(const string& idPinjam, const string& nim,
+                            const string& barcode, const string& noInv,
+                            const string& judul, const string& tglPinjam,
+                            const string& tglBatas, const string& status) {
+    ofstream f(FILE_BUKTI, ios::app);
+    if (!f.is_open()) return;
+    f << "===========================\n";
+    f << "====  BUKTI PEMINJAMAN  ===\n";
+    f << "===========================\n";
+    f << "ID Peminjaman         : " << idPinjam  << "\n";
+    f << "NIM Peminjam          : " << nim       << "\n";
+    f << "BARCODE               : " << barcode   << "\n";
+    f << "NO.INVENTARIS         : " << noInv     << "\n";
+    f << "Judul                 : " << judul     << "\n";
+    f << "Tanggal               : " << tglPinjam << "\n";
+    f << "Tanggal Harus Kembali : " << tglBatas  << "\n";
+    f << "Status                : " << status    << "\n";
+    f << "===========================\n\n";
+    f.close();
 }
 
 // ==========================================
@@ -3526,7 +3867,10 @@ void Peminjaman::pinjamBuku() {
         return;
     }
 
-    string nim, idBuku, judul, tglPinjam, tglKembali;
+    // Pastikan data buku terbaru sudah termuat
+    bacaFileBuku();
+
+    string nim, idBuku;
     cin.ignore();
 
     cout << "NIM Peminjam      : ";
@@ -3557,29 +3901,37 @@ void Peminjaman::pinjamBuku() {
         return;
     }
 
-    cout << "Judul Buku        : ";
-    getline(cin, judul);
-    if (judul.empty()) {
-        cout << "[!] Judul tidak boleh kosong.\n";
+    // Cari data buku berdasarkan ID Buku
+    int idxBuku = cariIndeksBuku(idBuku);
+    if (idxBuku == -1) {
+        cout << "[!] ID Buku " << idBuku << " tidak ditemukan.\n";
+        cout << "    Peminjaman dibatalkan.\n";
+        return;
+    }
+    if (statusArr[idxBuku] == 0 || stokArr[idxBuku] <= 0) {
+        cout << "[!] Buku \"" << judulArr[idxBuku] << "\" sedang tidak tersedia.\n";
         cout << "    Peminjaman dibatalkan.\n";
         return;
     }
 
-    cout << "Tanggal Pinjam    : ";
-    getline(cin, tglPinjam);
-    if (tglPinjam.empty()) {
-        cout << "[!] Tanggal pinjam tidak boleh kosong.\n";
-        cout << "    Peminjaman dibatalkan.\n";
-        return;
-    }
+    string judul = judulArr[idxBuku];
 
-    cout << "Tanggal Batas     : ";
-    getline(cin, tglKembali);
-    if (tglKembali.empty()) {
-        cout << "[!] Tanggal batas tidak boleh kosong.\n";
-        cout << "    Peminjaman dibatalkan.\n";
-        return;
-    }
+    // Bentuk Barcode & No.Inventaris dari data buku
+    string romawi   = bulanKeRomawi(bulanArr[idxBuku]);
+    string nomorRak = ambilNomorRak(lokasiArr[idxBuku]);
+    string noInv    = buatNoInventaris(nomorInventarisArr[idxBuku], romawi,
+                                        tahunArr[idxBuku], prodiArr[idxBuku],
+                                        nomorRak, exemplarArr[idxBuku]);
+    string barcode  = buatBarcode(nomorInventarisArr[idxBuku], romawi,
+                                   tahunArr[idxBuku], prodiArr[idxBuku]);
+
+    // Tanggal otomatis (bukan input manual)
+    string tglPinjam  = tanggalIndoHariIni();
+    string tglKembali = tanggalIndoJatuhTempo(LAMA_PINJAM_HARI);
+
+    cout << "Judul Buku        : " << judul      << "\n";
+    cout << "Tanggal Pinjam    : " << tglPinjam  << "\n";
+    cout << "Tanggal Batas     : " << tglKembali << "\n";
 
     // Cek buku sudah dipinjam oleh NIM yang sama
     for (int i = 0; i < jumlahPinjam; i++) {
@@ -3612,22 +3964,28 @@ void Peminjaman::pinjamBuku() {
     jumlahPinjam++;
     simpanFilePinjam();
 
+    string statusTeks = "Belum Dikembalikan";
+
+    // Simpan bukti peminjaman ke file teks (riwayat struk)
+    simpanBuktiPeminjaman(idBaru, nim, barcode, noInv, judul,
+                           tglPinjam, tglKembali, statusTeks);
+
     // Output Operasional: Bukti peminjaman
     cout << "\n[OK] Peminjaman berhasil!\n";
     garisPJ();
     cout << "====  BUKTI PEMINJAMAN  ===\n";
     garisPJ();
-    cout << "ID Pinjam  : " << idBaru     << "\n";
-    cout << "NIM        : " << nim        << "\n";
-    cout << "ID Buku    : " << idBuku     << "\n";
-    cout << "Judul Buku : " << judul      << "\n";
-    cout << "Tgl Pinjam : " << tglPinjam  << "\n";
-    cout << "Batas Kemb : " << tglKembali << "\n";
-    cout << "Status     : Aktif\n";
+    cout << "BARCODE               : " << barcode    << "\n";
+    cout << "NO.INVENTARIS         : " << noInv      << "\n";
+    cout << "JUdul                 : " << judul      << "\n";
+    cout << "tanggal               : " << tglPinjam  << "\n";
+    cout << "Tanggal Harus Kembali : " << tglKembali << "\n";
+    cout << "status                : " << statusTeks << "\n";
     garisP();
     cout << "Catatan: Denda Rp 1.000/hari\n";
     cout << "         jika terlambat.\n";
     garisPJ();
+    cout << "Bukti tersimpan di " << FILE_BUKTI << "\n";
 }
 
 // ==========================================
