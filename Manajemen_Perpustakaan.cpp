@@ -6742,6 +6742,7 @@ void menuBuku() {
         cout << "\n===========================\n";
         cout << "=====      BUKU       =====\n";
         cout << "= User : " << namaAktif     << "\n";
+        cout << "= Role : " << roleNamaAktif << "\n";
         cout << "===========================\n";
         cout << "1. Tambah Buku\n";
         cout << "2. Ubah Buku\n";
@@ -6754,12 +6755,42 @@ void menuBuku() {
         cout << "Pilihan: ";
         cin  >> pilihan;
         switch (pilihan) {
-            case 1: objBuku.tambahBuku();    break;
-            case 2: objBuku.ubahBuku();      break;
-            case 3: objBuku.hapusBuku();     break;
-            case 4: objBuku.tampilBuku();    break;
-            case 5: objBuku.cariBuku();      break;
-            case 6: objBuku.cekStatusBuku(); break;
+            case 1:
+                // Tambah Buku: Admin & Petugas
+                if (roleAktif == 1 || roleAktif == 2) {
+                    objBuku.tambahBuku();
+                } else {
+                    cout << "\n[!] Akses ditolak. Fitur ini hanya untuk Admin dan Petugas.\n";
+                }
+                break;
+            case 2:
+                // Ubah Buku: khusus Admin
+                if (roleAktif == 1) {
+                    objBuku.ubahBuku();
+                } else {
+                    cout << "\n[!] Akses ditolak. Fitur ini hanya untuk Admin.\n";
+                }
+                break;
+            case 3:
+                // Hapus Buku: khusus Admin
+                if (roleAktif == 1) {
+                    objBuku.hapusBuku();
+                } else {
+                    cout << "\n[!] Akses ditolak. Fitur ini hanya untuk Admin.\n";
+                }
+                break;
+            case 4:
+                // Tampil Semua Buku: semua role (Admin, Petugas, Mahasiswa/Pengunjung)
+                objBuku.tampilBuku();
+                break;
+            case 5:
+                // Cari Buku: semua role
+                objBuku.cariBuku();
+                break;
+            case 6:
+                // Cek Status Buku: semua role
+                objBuku.cekStatusBuku();
+                break;
             case 0: cout << "\nKembali...\n"; break;
             default: cout << "\nPilihan Tidak Tersedia!\n";
         }
@@ -6777,6 +6808,7 @@ void menuPeminjaman() {
         cout << "\n===========================\n";
         cout << "===== PINJAM BUKU     =====\n";
         cout << "= User : " << namaAktif     << "\n";
+        cout << "= Role : " << roleNamaAktif << "\n";
         cout << "===========================\n";
         cout << "1. Pinjam Buku\n";
         cout << "2. Tampil Data Peminjaman\n";
@@ -6796,8 +6828,22 @@ void menuPeminjaman() {
             case 3: objPinjam.kembalikanBuku();   break;
             case 4: objPinjam.hitungDenda();      break;
             case 5: objPinjam.bayarDenda();       break;
-            case 6: objPinjam.tambahCadangan();   break;
-            case 7: objPinjam.hapusCadangan();    break;
+            case 6:
+                // Tambah Buku Cadangan: khusus Admin
+                if (roleAktif == 1) {
+                    objPinjam.tambahCadangan();
+                } else {
+                    cout << "\n[!] Akses ditolak. Fitur ini hanya untuk Admin.\n";
+                }
+                break;
+            case 7:
+                // Hapus Buku Cadangan: khusus Admin
+                if (roleAktif == 1) {
+                    objPinjam.hapusCadangan();
+                } else {
+                    cout << "\n[!] Akses ditolak. Fitur ini hanya untuk Admin.\n";
+                }
+                break;
             case 8: objPinjam.tampilRiwayat();    break;
             case 0: cout << "\nKembali...\n";     break;
             default: cout << "\nPilihan Tidak Tersedia!\n";
@@ -6891,7 +6937,7 @@ void menuAwal() {
         cout << "3. Keluar\n";
         cout << "===========================\n";
         cout << "Pilihan: ";
-        cin  >> pilihan;
+        cin  >> pilihan;   
         switch (pilihan) {
             case 1:
                 objLogin.login();
