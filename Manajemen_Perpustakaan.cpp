@@ -382,11 +382,11 @@ void Login::login() {
     cout << "=====         LOGIN         =====\n";
     cout << "=  Sistem Perpustakaan UAD      =\n";
     garisLogin();
-    cout << "Akun default:\n";
-    cout << "  Admin    : admin01    / admin123\n";
-    cout << "  Petugas  : petugas01  / petugas123\n";
-    cout << "  Mahasiswa: 2300012345 / mahasiswa123\n";
-    garisLogin('-');
+    //cout << "Akun default:\n";
+   // cout << "  Admin    : admin01    / admin123\n";
+    //cout << "  Petugas  : petugas01  / petugas123\n";
+    //cout << "  Mahasiswa: 2300012345 / mahasiswa123\n";
+   // garisLogin('-');
 
     // Pastikan data user sudah dimuat
     bacaFileUser();
@@ -2291,9 +2291,11 @@ void Buku::cariBuku() {
     cout << "3. Kategori\n";
     cout << "4. Lokasi\n";
     cout << "5. Program Studi\n";
+    cout << "======================================="<<endl;
     cout << "Pilihan: ";
     cin >> modePencarian;
     cin.ignore();
+    cout << "======================================="<<endl;
 
     string keyword;
     int    kolom = 0; // dipakai khusus mode 2
@@ -5821,7 +5823,7 @@ void cetakSatuPengunjung(int i) {
 
 // ==========================================
 //  CLASS PENGUNJUNG
-//  Estimasi: ±560 baris
+//  Estimasi: ?560 baris
 // ==========================================
 class Pengunjung {
     // ======================================
@@ -6407,7 +6409,7 @@ void initDataAwalInformasi() {
 
 // ==========================================
 //  CLASS INFORMASIPERPUSTAKAAN
-//  Estimasi: ±440 baris
+//  Estimasi: ?440 baris
 // ==========================================
 class InformasiPerpustakaan {
     // ======================================
@@ -6736,6 +6738,11 @@ void header() {
 //  Muncul setelah pilih menu Buku
 // ==========================================
 void menuBuku() {
+    // Pastikan data buku terbaru (dari data_buku.txt) sudah termuat,
+    // supaya menu Ubah/Hapus/Tampil/Cari/Cek Status langsung bisa
+    // diakses tanpa harus menambah buku baru terlebih dahulu.
+    bacaFileBuku();
+
     Buku objBuku;
     int pilihan;
     do {
