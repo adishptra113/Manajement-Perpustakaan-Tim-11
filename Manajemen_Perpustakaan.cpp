@@ -592,8 +592,7 @@ void Login::logout() {
 //   1. Input username + validasi (kosong, spasi, duplikat)
 //   2. Input password + validasi (kosong, min 6 karakter)
 //   3. Input konfirmasi password
-//   4. Pilih role (1=Admin*, 2=Petugas, 3=Mahasiswa)
-//      *Admin hanya bisa didaftarkan oleh Admin aktif
+//   4. Pilih role (1=Mahasiswa, 2=Petugas, 3=Admin)
 //   5. Input nama lengkap
 //   6. Input NIM/ID
 //   7. Input prodi
@@ -705,13 +704,8 @@ void Login::registrasi() {
     cout << "Pilih Role:\n";
     cout << "  1. Mahasiswa\n";
     cout << "  2. Petugas\n";
-    if (roleAktif == 1) {
-        // Hanya Admin aktif yang bisa daftarkan Admin baru
-        cout << "  3. Admin (hanya untuk Admin aktif)\n";
-    }
-    cout << "Role (1/2";
-    if (roleAktif == 1) cout << "/3";
-    cout << "): ";
+    cout << "  3. Admin\n";
+    cout << "Role (1/2/3): ";
 
     int pRole;
     cin >> pRole;
@@ -720,7 +714,7 @@ void Login::registrasi() {
     string roleStr = "";
     if (pRole == 1)             roleStr = "Mahasiswa";
     else if (pRole == 2)        roleStr = "Petugas";
-    else if (pRole == 3 && roleAktif == 1) roleStr = "Admin";
+    else if (pRole == 3)        roleStr = "Admin";
     else {
         cout << "[!] Pilihan role tidak valid.\n";
         cout << "    Registrasi dibatalkan.\n";
@@ -2291,11 +2285,9 @@ void Buku::cariBuku() {
     cout << "3. Kategori\n";
     cout << "4. Lokasi\n";
     cout << "5. Program Studi\n";
-    cout << "======================================="<<endl;
     cout << "Pilihan: ";
     cin >> modePencarian;
     cin.ignore();
-    cout << "======================================="<<endl;
 
     string keyword;
     int    kolom = 0; // dipakai khusus mode 2
@@ -3423,7 +3415,9 @@ const int    MAKS_PINJAM   = 200;
 const int    MAKS_KEMBALI  = 200;
 const int    MAKS_DENDA    = 200;
 const int    MAKS_CADANGAN = 100;
-const double TARIF_DENDA   = 1000.0; // Rp 1.000 per hari
+const double TARIF_DENDA        = 1000.0;  // Rp 1.000 per hari keterlambatan
+const double DENDA_RUSAK_RINGAN = 25000.0; // Rp 25.000 jika buku dikembalikan rusak ringan
+const double DENDA_RUSAK_BERAT  = 50000.0; // Rp 50.000 jika buku dikembalikan rusak berat
 
 #define FILE_PINJAM   "data_pinjam.txt"
 #define FILE_KEMBALI  "data_kembali.txt"
@@ -3607,6 +3601,48 @@ string tanggalIndoHariIni() {
 string tanggalIndoJatuhTempo(int tambahHari) {
     time_t t = time(NULL) + (tambahHari * 24 * 60 * 60);
     return tanggalIndoDari(t);
+}
+
+// Ubah tanggal format Indonesia ("02 juli 2026") menjadi jumlah hari
+// sejak epoch, supaya dua tanggal bisa dibandingkan/dikurangkan untuk
+// menghitung keterlambatan. Mengembalikan -1 jika format tidak dikenali.
+int tanggalIndoKeHariEpoch(const string& tgl) {
+    size_t sp1 = tgl.find(' ');
+    if (sp1 == string::npos) return -1;
+    size_t sp2 = tgl.find(' ', sp1 + 1);
+    if (sp2 == string::npos) return -1;
+
+    string strHari  = tgl.substr(0, sp1);
+    string strBulan = tgl.substr(sp1 + 1, sp2 - sp1 - 1);
+    string strTahun = tgl.substr(sp2 + 1);
+    if (!hanyaAngka(strHari) || !hanyaAngka(strTahun)) return -1;
+
+    int bulanIdx = -1;
+    string bulanKecil = hurufKecilBuku(strBulan);
+    for (int i = 0; i < 12; i++) {
+        if (hurufKecilBuku(NAMA_BULAN[i]) == bulanKecil) { bulanIdx = i; break; }
+    }
+    if (bulanIdx == -1) return -1;
+
+    struct tm t = {};
+    t.tm_mday = atoi(strHari.c_str());
+    t.tm_mon  = bulanIdx;
+    t.tm_year = atoi(strTahun.c_str()) - 1900;
+    t.tm_hour = 12; // hindari isu pembulatan zona waktu/DST di sekitar tengah malam
+    time_t waktu = mktime(&t);
+    if (waktu == (time_t)-1) return -1;
+    return (int)(waktu / 86400);
+}
+
+// Hitung jumlah hari keterlambatan otomatis dari selisih tanggal batas
+// kembali dengan tanggal pengembalian aktual. Mengembalikan 0 jika tidak
+// telat atau tanggal tidak bisa diproses.
+int hitungHariTerlambat(const string& tglBatas, const string& tglAktual) {
+    int hEpochBatas  = tanggalIndoKeHariEpoch(tglBatas);
+    int hEpochAktual = tanggalIndoKeHariEpoch(tglAktual);
+    if (hEpochBatas == -1 || hEpochAktual == -1) return 0;
+    int selisih = hEpochAktual - hEpochBatas;
+    return (selisih > 0) ? selisih : 0;
 }
 
 // Cari indeks buku pada array Buku berdasarkan ID Buku.
@@ -4126,13 +4162,10 @@ void Peminjaman::kembalikanBuku() {
         return;
     }
 
-    string tglAktual;
-    cout << "Tanggal Kembali Aktual: ";
-    getline(cin, tglAktual);
-    if (tglAktual.empty()) {
-        cout << "[!] Tanggal tidak boleh kosong.\n";
-        return;
-    }
+    // Tanggal aktual otomatis (bukan input manual), supaya bisa
+    // dibandingkan secara akurat dengan tanggal batas kembali.
+    string tglAktual = tanggalIndoHariIni();
+    cout << "Tanggal Kembali Aktual: " << tglAktual << "\n";
 
     cout << "Kondisi Buku:\n";
     cout << "1. Baik\n";
@@ -4171,6 +4204,40 @@ void Peminjaman::kembalikanBuku() {
     jumlahKembali++;
     simpanFileKembali();
 
+    // ======================================
+    // HITUNG DENDA OTOMATIS
+    //   - Telat  : Rp 1.000 x jumlah hari terlambat
+    //   - Rusak Ringan : Rp 25.000
+    //   - Rusak Berat  : Rp 50.000
+    // ======================================
+    int    hariTerlambat  = hitungHariTerlambat(pinjamTglKembali[posisi], tglAktual);
+    double dendaTerlambat = hariTerlambat * TARIF_DENDA;
+    double dendaKerusakan = 0.0;
+    if      (kondisi == "Rusak Ringan") dendaKerusakan = DENDA_RUSAK_RINGAN;
+    else if (kondisi == "Rusak Berat")  dendaKerusakan = DENDA_RUSAK_BERAT;
+    double totalDendaBaru = dendaTerlambat + dendaKerusakan;
+
+    string idDndBaru = "";
+    if (totalDendaBaru > 0) {
+        // Cegah pencatatan denda ganda untuk ID Pinjam yang sama
+        bool sudahAda = false;
+        for (int i = 0; i < totalDenda; i++) {
+            if (dendaIdPinjam[i] == idPinjamCari) { sudahAda = true; break; }
+        }
+        if (!sudahAda && totalDenda < MAKS_DENDA) {
+            idDndBaru                 = genIdDenda();
+            dendaId[totalDenda]       = idDndBaru;
+            dendaIdPinjam[totalDenda] = idPinjamCari;
+            dendaNim[totalDenda]      = pinjamNim[posisi];
+            dendaJudul[totalDenda]    = pinjamJudul[posisi];
+            dendaHari[totalDenda]     = hariTerlambat;
+            dendaNominal[totalDenda]  = totalDendaBaru;
+            dendaStatus[totalDenda]   = 0; // Belum lunas
+            totalDenda++;
+            simpanFileDenda();
+        }
+    }
+
     // Output Operasional: Data pengembalian
     cout << "\n[OK] Pengembalian berhasil!\n";
     garisPJ();
@@ -4185,8 +4252,30 @@ void Peminjaman::kembalikanBuku() {
     cout << "Tgl Aktual : " << tglAktual                 << "\n";
     cout << "Kondisi    : " << kondisi                   << "\n";
     garisP();
+    cout << "======   RINCIAN DENDA  ===\n";
+    if (hariTerlambat > 0) {
+        cout << "Keterlambatan   : " << hariTerlambat << " hari x Rp "
+             << dblStr(TARIF_DENDA) << " = Rp " << dblStr(dendaTerlambat) << "\n";
+    } else {
+        cout << "Keterlambatan   : Tidak ada\n";
+    }
+    if (dendaKerusakan > 0) {
+        cout << "Denda Kerusakan : " << kondisi << " = Rp "
+             << dblStr(dendaKerusakan) << "\n";
+    } else {
+        cout << "Denda Kerusakan : Tidak ada\n";
+    }
+    garisP();
+    if (totalDendaBaru > 0) {
+        cout << "Total Denda     : Rp " << dblStr(totalDendaBaru) << "\n";
+        if (!idDndBaru.empty()) cout << "ID Denda        : " << idDndBaru << "\n";
+        cout << "Status          : Belum Lunas\n";
+        cout << "[!] Harap segera lunasi denda (menu Bayar Denda).\n";
+    } else {
+        cout << "Total Denda     : Rp 0 (tidak ada denda)\n";
+    }
+    garisPJ();
     cout << "Status Pengembalian: Selesai\n";
-    cout << "Cek denda jika ada keterlambatan.\n";
     garisPJ();
 }
 
@@ -6738,10 +6827,11 @@ void header() {
 //  Muncul setelah pilih menu Buku
 // ==========================================
 void menuBuku() {
-    // Pastikan data buku terbaru (dari data_buku.txt) sudah termuat,
-    // supaya menu Ubah/Hapus/Tampil/Cari/Cek Status langsung bisa
-    // diakses tanpa harus menambah buku baru terlebih dahulu.
+    // Pastikan data buku dari file (data_buku.txt) selalu dimuat ulang
+    // setiap kali menu ini dibuka, supaya data lama yang sudah pernah
+    // ditambahkan tetap muncul walau program baru saja dibuka lagi.
     bacaFileBuku();
+    bacaFileLog();
 
     Buku objBuku;
     int pilihan;
@@ -6809,6 +6899,16 @@ void menuBuku() {
 //  Muncul setelah pilih menu Pinjam Buku
 // ==========================================
 void menuPeminjaman() {
+    // Pastikan semua data peminjaman (dari data_pinjam.txt, data_kembali.txt,
+    // data_denda.txt, data_cadangan.txt) selalu dimuat ulang setiap kali menu
+    // ini dibuka, supaya data lama yang sudah pernah ditambahkan tetap muncul
+    // walau program baru saja dibuka lagi (tanpa harus menambah peminjam baru
+    // terlebih dahulu).
+    bacaFilePinjam();
+    bacaFileKembali();
+    bacaFileDenda();
+    bacaFileCadangan();
+
     Peminjaman objPinjam;
     int pilihan;
     do {
